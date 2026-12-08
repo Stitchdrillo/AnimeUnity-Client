@@ -2,8 +2,8 @@
 
 import os
 from typing import Any
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PyQt6.QtCore import Qt, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer, QMediaDevices
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -30,6 +30,13 @@ class VideoPlayerPage(QWidget):
         self.config_manager = config_manager
         self.current_context: dict[str, Any] | None = None
         self.setup_ui()
+    
+    @pyqtSlot()
+    def on_audio_outputs_changed(self) -> None:
+        """Route audio to the new system default device when Windows switches endpoints."""
+        default_device = QMediaDevices.defaultAudioOutput()
+        if not default_device.isNull() and default_device != self.audio_output.device():
+            self.audio_output.setDevice(default_device)
 
     def setup_ui(self) -> None:
         layout = QVBoxLayout()
@@ -53,6 +60,10 @@ class VideoPlayerPage(QWidget):
         self.audio_output = QAudioOutput()
         self.player.setAudioOutput(self.audio_output)
         self.player.setVideoOutput(self.video_widget)
+        
+        self.media_devices = QMediaDevices()
+        self.media_devices.audioOutputsChanged.connect(self.on_audio_outputs_changed)
+        
         layout.addWidget(self.video_widget, 1)
 
         self.video_widget.action_skip_back.connect(lambda: self.skip_media(-10000))
